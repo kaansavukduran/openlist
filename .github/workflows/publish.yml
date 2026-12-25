@@ -1,4 +1,4 @@
-name: Publish signed OpenList 1.0.1
+name: Publish signed OpenList 1.1.0
 on:
   push:
     branches: [downloads]
@@ -12,7 +12,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Verify the offline distribution
         run: |
-          echo '11e4974391526fda4121d75a9a313f31895ace2c55dd6739467b372cfde0ebdb  OpenList.apk' | sha256sum -c -
+          echo '7f69a79bb9f22694ad43213c8b801463ffb4735856effa684c4ec33345f31523  OpenList.apk' | sha256sum -c -
           sha256sum -c OpenList.apk.sha256
           unzip -p OpenList-Pages.zip OpenList.apk | cmp OpenList.apk -
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs OpenList.apk | grep -F '0000d2149ae3e221fce9a1234093f5807c31ef93e7bba478cc97ed1f1205815e'
@@ -20,6 +20,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/497138156" --jq .draft)" = true
-          gh release upload v1.0.1 OpenList.apk OpenList.apk.sha256 OpenList-Pages.zip
-          gh release edit v1.0.1 --draft=false --latest
+          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/497598519" --jq .draft)" = true
+          gh release upload v1.1.0 OpenList.apk OpenList.apk.sha256 OpenList-Pages.zip
+          gh release edit v1.1.0 --draft=false --latest
