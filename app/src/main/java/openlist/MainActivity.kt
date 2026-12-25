@@ -29,6 +29,11 @@ class MainActivity:ComponentActivity() {
         if(savedInstanceState==null) request=intent
         setContent {
             val p by model.prefs.collectAsState()
+            SideEffect {
+                val bars=androidx.core.view.WindowCompat.getInsetsController(window,window.decorView)
+                bars.isAppearanceLightStatusBars=p.theme==1
+                bars.isAppearanceLightNavigationBars=p.theme==1
+            }
             if(unlocked) OpenTheme(p.theme) { Home(model,p,request) { request=null } }
         }
     }

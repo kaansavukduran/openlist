@@ -31,7 +31,7 @@ JDK 21, Android SDK Platform 35 ve Build Tools 35.0.0 gerekir. SDK yolunu `ANDRO
 ./gradlew testDebugUnitTest assembleRelease
 ```
 
-Android 14 üzerinde Robolectric testleri Türkçe hızlı eklemeyi, takvimi, küçük ekranı, tamamlamayı ve ZIP geri yüklemeyi çalıştırır. Test ekran görüntüleri `app/build/screens/` altına yazılır. Fiziksel cihazda çevrimdışı kurulum, yeniden başlatma sonrası alarm, bildirim izinleri, widget, uygulama kilidi, TalkBack ve mevcut sürümün üzerine güncelleme ayrıca kontrol edilmelidir.
+Android 9 ve Android 14 üzerinde Robolectric testleri Türkçe hızlı eklemeyi, takvimi, küçük ekranı, tamamlamayı ve ZIP geri yüklemeyi çalıştırır. Test ekran görüntüleri `app/build/screens/` altına yazılır. Fiziksel cihazda çevrimdışı kurulum, yeniden başlatma sonrası alarm, bildirim izinleri, widget, uygulama kilidi, TalkBack ve mevcut sürümün üzerine güncelleme ayrıca kontrol edilmelidir.
 
 İmzalama için repodan ayrı bir PKCS12 anahtarı kullan. Anahtar diğer adı `openlist`, anahtar ve depo parolaları aynı olmalı. Güncellemeler aynı anahtarla imzalanmalı.
 
@@ -41,7 +41,7 @@ read -rs -p "İmza parolası " OPENLIST_PASS
 export OPENLIST_PASS
 scripts/sign.sh
 unset OPENLIST_PASS
-python3 scripts/pages.py 1.0.0
+python3 scripts/pages.py 1.0.1
 ```
 
 Çıktılar `build/OpenList.apk`, SHA-256 dosyası ve `build/OpenList-Pages.zip` olur. GitHub Actions için imzalama sırları `OPENLIST_KEY_B64` ve `OPENLIST_PASS` adlarıyla tanımlanır. Yeni sürümde `versionCode` ve `versionName` artırılır ve karşılık gelen v etiketi yayımlanır.

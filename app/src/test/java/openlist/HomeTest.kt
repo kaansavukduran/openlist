@@ -62,7 +62,6 @@ class SmallTest {
         ui.onNodeWithText("Görevi düzenle").assertIsDisplayed()
         ui.onNodeWithContentDescription("Kapat").performClick()
         ui.onNodeWithContentDescription("Geri").performClick()
-        ui.mainClock.advanceTimeBy(5000)
         ui.onNodeWithText("Ayarlar").performScrollTo().performClick()
         ui.onNodeWithText("Tabloya aktar").performScrollTo().assertIsDisplayed()
     }

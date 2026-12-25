@@ -41,9 +41,27 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.semantics.Role
 import kotlin.math.roundToInt
 
+val enlarged @Composable get() = LocalDensity.current.fontScale>=1.45f
 val tabs=listOf("Bugün","Yaklaşan","Gelen","Göz at")
 @Composable fun TabBar(tab:Int,choose:(Int)->Unit) {
     val accent=C.primary
+    if(enlarged) {
+        Column(Modifier.fillMaxWidth().background(C.surface).navigationBarsPadding()) {
+            for(line in 0..1) Row {
+                for(index in 2*line..2*line+1) {
+                    val active=tab==index
+                    Box(Modifier.weight(1f).heightIn(min=48.dp)
+                        .clickable(role=Role.Tab) { choose(index) }.semantics { selected=active },
+                        contentAlignment=Alignment.Center) {
+                        if(active) Box(Modifier.align(Alignment.TopCenter).height(3.dp).width(38.dp).background(accent))
+                        Text(tabs[index],Modifier.padding(vertical=5.dp),color=if(active) accent else C.onSurfaceVariant,
+                            fontSize=13.sp,lineHeight=17.sp,fontWeight=if(active) FontWeight.Bold else FontWeight.Medium)
+                    }
+                }
+            }
+        }
+        return
+    }
     Row(Modifier.fillMaxWidth().background(if(C.background==darkBase) Color(0xFF191B21) else C.surface).navigationBarsPadding()) {
         tabs.forEachIndexed { i,title->
             val active=tab==i
@@ -86,8 +104,8 @@ val darkBase=Color(0xFF14151A)
     val quiet=C.outline
     val accent=C.primary
     val paper=C.surfaceVariant
-    Column(Modifier.fillMaxWidth().padding(top=60.dp,bottom=42.dp,start=24.dp,end=24.dp),horizontalAlignment=Alignment.CenterHorizontally) {
-        Canvas(Modifier.size(94.dp)) {
+    Column(Modifier.fillMaxWidth().padding(top=if(enlarged) 12.dp else 60.dp,bottom=42.dp,start=24.dp,end=24.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+        Canvas(Modifier.size(if(enlarged) 52.dp else 94.dp)) {
             scale(size.width/100,pivot=Offset.Zero) {
                 rotate(-9f,pivot=Offset(50f,50f)) {
                     drawRoundRect(paper,Offset(19f,13f),Size(60f,74f),CornerRadius(10f))
@@ -111,6 +129,7 @@ val darkBase=Color(0xFF14151A)
 
 fun LocalDate.startOfWeek(sunday:Boolean)=with(previousOrSame(if(sunday) DayOfWeek.SUNDAY else DayOfWeek.MONDAY))
 @Composable fun DateStrip(day:LocalDate,today:LocalDate,tasks:List<Task>,month:Boolean,sunday:Boolean,select:(LocalDate)->Unit) {
+    val names=if(enlarged) listOf("Pt","Sa","Ça","Pe","Cu","Ct","Pa") else listOf("Pzt","Sal","Çar","Per","Cum","Cmt","Paz")
     val start=(if(month) day.withDayOfMonth(1) else day).startOfWeek(sunday)
     val weeks=if(month) ((day.with(lastDayOfMonth()).toEpochDay()-start.toEpochDay())/7).toInt()+1 else 1
     val marked=remember(tasks,start,weeks) { tasks.flatMap { it.occurrences(start,start.plusDays(7L*weeks-1)).toList() }.toSet() }
@@ -130,9 +149,9 @@ fun LocalDate.startOfWeek(sunday:Boolean)=with(previousOrSame(if(sunday) DayOfWe
                     .background(if(active) orange else Color.Transparent).clickable { select(d) }
                     .semantics { contentDescription=d.label();selected=active }.heightIn(min=48.dp).padding(vertical=6.dp),
                     horizontalAlignment=Alignment.CenterHorizontally) {
-                    if(w==0) Text(listOf("Pzt","Sal","Çar","Per","Cum","Cmt","Paz")[d.dayOfWeek.value-1],fontSize=11.sp,
+                    if(w==0) Text(names[d.dayOfWeek.value-1],fontSize=11.sp,
                         lineHeight=15.sp,color=if(active) Color.White else C.onSurfaceVariant)
-                    Text(d.dayOfMonth.toString(),fontSize=16.sp,lineHeight=24.sp,fontWeight=FontWeight.SemiBold,color=accent)
+                    Text(d.dayOfMonth.toString(),fontSize=if(enlarged) 14.sp else 16.sp,lineHeight=24.sp,fontWeight=FontWeight.SemiBold,color=accent)
                     Box(Modifier.padding(top=3.dp).size(4.dp).background(if(d in marked) (if(active) Color.White else C.primary) else Color.Transparent,CircleShape))
                 }
             }

@@ -73,7 +73,7 @@ val layouts=listOf("Liste","Pano","Tablo")
             tags=if(page.startsWith("#")) page.drop(1) else "",star=page=="Favoriler",template=page=="Şablonlar"),false)
     }
     fun exitSearch() { searching=false;query="" }
-    fun navigate(n:Int) { selected=emptyList();tab=n;page="";date=today;exitSearch();showAll=true;view=0 }
+    fun navigate(n:Int) { snackbar.currentSnackbarData?.dismiss();selected=emptyList();tab=n;page="";date=today;exitSearch();showAll=true;view=0 }
     LaunchedEffect(request,tasks) {
         if(request!=null) {
             val id=request.getStringExtra("open")?.takeIf { it.isNotBlank() }
@@ -179,9 +179,15 @@ val layouts=listOf("Liste","Pano","Tablo")
     }
     val showAdd=!infoPage && !browse && page !in listOf("Çöp kutusu","Arşiv","Tamamlananlar") && selected.isEmpty()
     Scaffold(containerColor=C.background,contentColor=C.onBackground,
-        snackbarHost={SnackbarHost(snackbar)},bottomBar={TabBar(tab) { navigate(it) }},
+        snackbarHost={SnackbarHost(snackbar)},bottomBar={
+            Column {
+                if(enlarged && showAdd) MainButton("+  Görev ekle",Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=4.dp)
+                    .semantics { contentDescription="Görev ekle" }) { newTask() }
+                TabBar(tab) { navigate(it) }
+            }
+        },
         floatingActionButton={
-            if(showAdd) FloatingActionButton(onClick={newTask()},containerColor=orange,contentColor=Color.White,
+            if(showAdd && !enlarged) FloatingActionButton(onClick={newTask()},containerColor=orange,contentColor=Color.White,
                 shape=RoundedCornerShape(18.dp),elevation=FloatingActionButtonDefaults.elevation(2.dp)) {
                 Icon(Icons.Default.Add,"Görev ekle",Modifier.size(30.dp))
             }
@@ -223,7 +229,7 @@ val layouts=listOf("Liste","Pano","Tablo")
             }
             stateHolder.SaveableStateProvider("$tab/$page/$searching") {
                 when {
-                    browse->Browse(vm,p,active,projects) { page=it }
+                    browse->Browse(vm,p,active,projects) { snackbar.currentSnackbarData?.dismiss();page=it }
                     page=="Ayarlar"->SettingsPage(vm,p)
                     page=="İstatistikler"->Insights(history,today,p)
                     page=="Geçmiş"->LazyColumn(Modifier.fillMaxWidth().padding(horizontal=18.dp)) {

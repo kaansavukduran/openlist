@@ -160,7 +160,7 @@ import java.io.File
             copies.forEach { file->Option(file.nameWithoutExtension,"Yükle") { restore=Uri.fromFile(file) } }
         }
         Line()
-        Muted("OpenList 1.0.0  ·  Verilerin bu cihazda kalır.",Modifier.padding(vertical=26.dp))
+        Muted("OpenList 1.0.1  ·  Verilerin bu cihazda kalır.",Modifier.padding(vertical=26.dp))
     }
 }
 @Composable fun Insights(history:List<Event>,today:LocalDate,p:Prefs) {
