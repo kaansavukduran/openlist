@@ -1,0 +1,60 @@
+name: Android
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - run: ./gradlew testDebugUnitTest assembleRelease
+      - uses: actions/upload-artifact@v4
+        with:
+          name: unsigned
+          path: app/build/outputs/apk/release/app-release-unsigned.apk
+          if-no-files-found: error
+  release:
+    if: startsWith(github.ref, 'refs/tags/v') && github.event_name == 'push'
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: unsigned
+          path: app/build/outputs/apk/release
+      - name: Sign and verify
+        env:
+          KEY_B64: ${{ secrets.OPENLIST_KEY_B64 }}
+          OPENLIST_PASS: ${{ secrets.OPENLIST_PASS }}
+        run: |
+          export OPENLIST_KEY="$RUNNER_TEMP/openlist.p12"
+          trap 'rm -f "$OPENLIST_KEY"' EXIT
+          printf '%s' "$KEY_B64" | base64 -d > "$OPENLIST_KEY"
+          scripts/sign.sh
+          python3 scripts/pages.py "$GITHUB_REF_NAME"
+      - name: Publish APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" build/OpenList.apk build/OpenList.apk.sha256 build/OpenList-Pages.zip --verify-tag --generate-notes
+      - name: Cloudflare Pages
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PAGES_PROJECT: ${{ vars.PAGES_PROJECT }}
+        run: |
+          if [ -n "$CLOUDFLARE_API_TOKEN" ]; then scripts/cloudflare.sh; fi
