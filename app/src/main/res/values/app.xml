@@ -1,0 +1,8 @@
+<resources>
+    <string name="new_task">Görev ekle</string>
+    <style name="AppTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#14151A</item>
+        <item name="android:colorAccent">#FF804D</item>
+        <item name="android:fontFamily">sans</item>
+    </style>
+</resources>

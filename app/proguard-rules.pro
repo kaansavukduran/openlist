@@ -1,0 +1,7 @@
+-keep class com.kaansavukduran.openlist.Task { *; }
+-keep class com.kaansavukduran.openlist.Event { *; }
+-keep class com.kaansavukduran.openlist.Prefs { *; }
+-keep class com.kaansavukduran.openlist.Backup { *; }
+-keep class com.kaansavukduran.openlist.Part { *; }
+-keep class com.kaansavukduran.openlist.Filter { *; }
+-keep class com.kaansavukduran.openlist.FileRef { *; }

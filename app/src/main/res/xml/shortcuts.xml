@@ -1,0 +1,5 @@
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="add" android:shortcutShortLabel="@string/new_task" android:icon="@drawable/icon">
+        <intent android:action="openlist.ADD" android:targetPackage="com.kaansavukduran.openlist" android:targetClass="com.kaansavukduran.openlist.MainActivity"/>
+    </shortcut>
+</shortcuts>

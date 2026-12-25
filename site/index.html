@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenList · Android için çevrimdışı ajanda</title>
+<meta name="description" content="Gününü planla, tekrarlayan görevler ve hatırlatıcılar oluştur. OpenList ücretsizdir, hesap ve internet gerektirmez.">
+<meta name="theme-color" content="#14151a">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark; font:100%/1.55 system-ui,sans-serif; color:#f3f3f6; background:#14151a; scrollbar-width:none}
+::-webkit-scrollbar{display:none}
+body{overflow-wrap:anywhere;margin:0 auto;width:min(36rem,calc(100% - 2.5rem));padding-block:clamp(2rem,10svh,7rem) 2rem}
+header,.links,a{display:flex;align-items:center;gap:.8rem}
+header{flex-wrap:wrap;font-weight:680;letter-spacing:-.04em;font-size:1.55rem}
+h1{font-size:clamp(2.15rem,8vw,3.8rem);line-height:1.1;letter-spacing:-.05em;margin:2.5rem 0 1rem}
+span{color:#ff804d}
+p{font-size:1.06rem;color:#c8cbd5;max-width:48ch}
+.links{flex-wrap:wrap;margin:2rem 0 1rem;gap:.5rem 1.5rem}
+a{max-width:100%;width:fit-content;min-height:48px;color:#9fcef9;text-underline-offset:.25em}
+a:focus-visible,summary:focus-visible{outline:2px solid #ffac80;outline-offset:4px}
+.apk{background:#c64a1f;color:white;text-decoration:none;padding:.875rem 1.4rem;border-radius:.6rem;font-weight:650}
+.apk:hover{background:#b03f17}
+small,footer,details{color:#acb0bf;font-size:.92rem}
+details{border-block:1px solid #32343d;margin-top:2rem}
+summary{padding:1rem 0;cursor:pointer;color:#f3f3f6;font-weight:550}
+ol{padding-left:1.4rem}
+li{margin-block:.65rem}
+footer{padding-top:1rem}
+code{overflow-wrap:anywhere;display:block;font-size:.82rem;margin-top:.4rem;color:#c8cbd5}
+</style>
+</head>
+<body>
+<header><img src="icon.svg" alt="" width="50" height="50">OpenList</header>
+<main>
+<h1>Günlük ajandan.<br><span>Hep çevrimdışı.</span></h1>
+<p>Görevlerini yaz, tekrarları ayarla, bildirimlerini al. Hesap açman gerekmez. Ajandan telefonunda kalır.</p>
+<div class="links">
+<a class="apk" href="OpenList.apk" download><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>APK indir</a>
+<a href="https://github.com/kaansavukduran/openlist/releases/latest">GitHub sürümü</a>
+</div>
+<small>Android 9 ve üzeri · v__VERSION__ · __SIZE__ MB</small>
+<details>
+<summary>Nasıl kurulur?</summary>
+<ol><li>İndirdiğin <strong>OpenList.apk</strong> dosyasını aç.</li>
+<li>Android isterse yalnızca bu indirmeyi açtığın uygulamaya yükleme izni ver.</li>
+<li>Yükle’ye dokun. Kurulumdan sonra verdiğin izni geri alabilirsin.</li></ol>
+<p>İlk görevini “Her çarşamba 19:00 spor yap” yazarak eklemeyi dene.</p>
+</details>
+</main>
+<footer>Dosya doğrulama · SHA-256<code>__SHA__</code>
+<a href="https://github.com/kaansavukduran/openlist">Kaynak kodu</a></footer>
+</body></html>
