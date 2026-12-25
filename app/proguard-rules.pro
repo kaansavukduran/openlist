@@ -5,3 +5,6 @@
 -keep class com.kaansavukduran.openlist.Part { *; }
 -keep class com.kaansavukduran.openlist.Filter { *; }
 -keep class com.kaansavukduran.openlist.FileRef { *; }
+-keep class com.kaansavukduran.openlist.Plan { *; }
+-keep class com.kaansavukduran.openlist.WidgetOptions { *; }
+-keep class com.kaansavukduran.openlist.Revert { *; }

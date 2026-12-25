@@ -24,6 +24,44 @@ class HomeTest {
         }
         File(dir,"$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG,100,it) }
     }
+    @Before fun freshDatabase() {
+        kotlinx.coroutines.runBlocking {
+            val dao=AgendaDB.of(ui.activity).dao()
+            dao.clearTasks()
+            dao.clearHistory()
+            ui.activity.save(Prefs())
+        }
+        ui.waitForIdle()
+    }
+    @Test fun weekAndWidget() {
+        ui.waitUntil(20000) { ui.onAllNodesWithText("Yaklaşan").fetchSemanticsNodes().isNotEmpty() }
+        ui.onNodeWithText("Yaklaşan").performClick()
+        ui.onNodeWithText("Haftamı düzenle").performClick()
+        ui.onNodeWithText("Program tarihleri").assertIsDisplayed()
+        ui.onNodeWithContentDescription("Görev ekle").performClick()
+        ui.onAllNodes(hasSetTextAction())[0].performTextInput("Kitap oku")
+        ui.onNodeWithText("Şu tarihe kadar").performScrollTo().assertIsDisplayed()
+        capture("repeat")
+        ui.onNodeWithText("Ekle").performClick()
+        ui.waitUntil(15000) { ui.onAllNodesWithText("01  Kitap oku").fetchSemanticsNodes().isNotEmpty() }
+        ui.mainClock.advanceTimeBy(5000)
+        capture("week")
+        ui.onNodeWithText("Günü kopyala").performClick()
+        ui.onNodeWithText("Vazgeç").performClick()
+        ui.onNodeWithText("01  Kitap oku").performClick()
+        ui.onNodeWithText("Kaydet").performClick()
+        ui.onNodeWithText("Tüm tekrarlar").assertIsDisplayed()
+        ui.onNodeWithText("Vazgeç").performClick()
+        ui.onNodeWithContentDescription("Kapat").performClick()
+        ui.runOnUiThread { androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(ui.activity,android.content.Intent("openlist.WIDGET").putExtra("widget",1)) }
+        ui.onNodeWithText("Widget").assertIsDisplayed()
+        capture("widget")
+        ui.onNodeWithText("Koyu").performClick()
+        ui.onNodeWithText("Kaydet").performClick()
+        ui.waitForIdle()
+        Assert.assertEquals(2,ui.activity.widgetOptions(1).theme)
+        Assert.assertEquals(0,ui.activity.widgetOptions(2).theme)
+    }
     @Test fun addEditAndComplete() {
         ui.waitUntil(15000) { ui.onAllNodesWithContentDescription("Görev ekle").fetchSemanticsNodes().isNotEmpty() }
         capture("empty")

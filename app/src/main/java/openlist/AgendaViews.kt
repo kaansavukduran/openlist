@@ -167,18 +167,18 @@ data class Entry(val task:Task,val day:LocalDate?=task.date) {
 }
 @OptIn(ExperimentalFoundationApi::class)
 @Composable fun TaskRow(row:Entry,vm:Agenda,p:Prefs,today:LocalDate,selected:Boolean,select:()->Unit,
-    open:()->Unit,table:Boolean=false,move:((Int)->Unit)?=null) {
+    open:()->Unit,table:Boolean=false,move:((Int)->Unit)?=null,number:Int?=null) {
     val t=row.task
     val late=row.day!=null && row.day<today && t.active()
     val h=LocalHapticFeedback.current
     var pending by remember(row.key) { mutableStateOf(false) }
     val c=LocalContext.current
     fun complete() {
-        if(row.projected) { vm.info("Önce sıradaki tekrarı tamamla.");return }
+
         if(!pending) {
             pending=true
             if(p.haptic) h.performHapticFeedback(HapticFeedbackType.LongPress)
-            if(t.done) vm.put(t.copy(done=false),"Yeniden açıldı") else vm.put(t.advance(today),FINISH)
+            if(t.done) vm.put(t.copy(done=false),"Yeniden açıldı") else vm.change(listOf(if(row.projected) t.skip(row.day!!) else t.advance(today)),FINISH,scheduled=row.day?.takeIf { it>today })
         }
     }
     LaunchedEffect(pending) { if(pending) { delay(500);pending=false } }
@@ -188,7 +188,11 @@ data class Entry(val task:Task,val day:LocalDate?=task.date) {
         var dx=0f
         detectHorizontalDragGestures(onDragStart={dx=0f},onDragEnd={
             if(dx>72.dp.toPx()) complete()
-            else if(dx< -72.dp.toPx()) vm.put(t.copy(date=today.plusDays(1),snooze=0),"Yarına ertelendi")
+            else if(dx< -72.dp.toPx()) {
+                val tomorrow=today.plusDays(1)
+                if(t.repeat==ONCE) vm.put(t.copy(date=tomorrow,snooze=0),"Yarına ertelendi")
+                else vm.change(t.revise(t.date!!,t.copy(date=tomorrow,snooze=0),Scope.SINGLE),"Yarına ertelendi")
+            }
         }) { _,x->dx+=x }
     }
     Row(Modifier.fillMaxWidth().background(if(selected) C.secondaryContainer else Color.Transparent)
@@ -204,13 +208,13 @@ data class Entry(val task:Task,val day:LocalDate?=task.date) {
             }
         }
         Column(Modifier.weight(1f).padding(vertical=4.dp)) {
-            Text(t.title,fontSize=16.sp,lineHeight=22.sp,fontWeight=FontWeight.Medium,
+            Text((number?.toString()?.padStart(2,'0')?.plus("  ")?:"")+t.title,fontSize=16.sp,lineHeight=22.sp,fontWeight=FontWeight.Medium,
                 color=if(checked||row.projected) C.onSurfaceVariant else C.onSurface,textDecoration=if(checked) TextDecoration.LineThrough else null)
             val detail=buildList {
                 if(row.day!=null && row.day!=today) add(row.day.label("d MMM"))
                 if(t.time.isNotEmpty()) add(t.time)
                 if(t.duration>0) add(t.duration.toString()+" dk")
-                if(t.repeat!=0) add("↻ "+t.summary())
+                if(t.repeat!=0) add("↻ "+t.description())
                 if(row.projected) add("Planlanan tekrar")
                 if(t.parts.isNotEmpty()) add(t.parts.count { it.done }.toString()+"/"+t.parts.size)
                 if(!table && t.project.isNotBlank()) add(t.project)
@@ -227,9 +231,16 @@ data class Entry(val task:Task,val day:LocalDate?=task.date) {
             Muted(priorities[t.priority],Modifier.width(60.dp))
         } else if(move!=null) {
             var dy by remember { mutableFloatStateOf(0f) }
-            Text("≡",Modifier.size(48.dp).pointerInput(row.key,move) {
+            var show by remember { mutableStateOf(false) }
+            Box {
+            Text("≡",Modifier.size(48.dp).clickable { show=true }.semantics { contentDescription="Sırayı değiştir" }.pointerInput(row.key,move) {
                 detectVerticalDragGestures(onDragStart={dy=0f},onDragEnd={move((dy/60.dp.toPx()).roundToInt())}) { _,v->dy+=v }
             }.padding(10.dp),fontSize=22.sp,color=C.onSurfaceVariant)
+            DropdownMenu(show,{show=false}) {
+                DropdownMenuItem(text={Text("Yukarı taşı")},onClick={show=false;move(-1)})
+                DropdownMenuItem(text={Text("Aşağı taşı")},onClick={show=false;move(1)})
+            }
+            }
         } else if(t.active() && !row.projected) IconButton(onClick={ vm.change(listOf(t.copy(star=!t.star)),"Favori",feedback=false) }) {
             Icon(Icons.Default.Star,if(t.star) "Favorilerden çıkar" else "Favorilere ekle",Modifier.size(20.dp),tint=if(t.star) C.primary else C.outline)
         } else Spacer(Modifier.width(12.dp))

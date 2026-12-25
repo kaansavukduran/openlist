@@ -11,13 +11,28 @@ Android 9 ve üzeri için Türkçe, çevrimdışı ajanda. Hesap gerekmez. Uygul
 **+** düğmesine bas. “Her çarşamba saat 19.00'da spor yap, 30 Haziran'a kadar” yaz. Tarih ve saati kontrol et, ardından **Ekle**'ye dokun. **Metni koru** seçeneği yazdığın cümleyi aynen saklar. Algılama kurallıdır. Anlaşılmayan tarihleri elle seçebilirsin.
 
 - **Bugün** ekranında güne dokun. Başlığa dokunarak farklı bir tarih seçebilirsin.
-- **Yaklaşan** ekranında ay görünümünü kullan. Gelecek tekrarlar önizlemedir, sıradaki tekrar tamamlandığında yenisi etkinleşir.
+- **Yaklaşan** ekranında ay görünümünü kullan. Gelecek bir tekrarı açarak yalnızca o tarihi değiştirebilir veya atlayabilirsin.
 - **Gelen kutusu** tarihsiz görevleri tutar.
 - **Göz at** ile projelere, filtrelere, şablonlara, geçmişe, istatistiklere ve ayarlara ulaş. Alt proje adı için örneğin `Eğitim/Anatomi` yaz.
 - Bir görevi sağa kaydırarak tamamla, sola kaydırarak yarına ertele. Çoklu seçim için basılı tut. Üç nokta menüsünde görünümü ve sıralamayı değiştir. Elle sıralamada satır tutamacını sürükle.
 - Tekrar ayarlarında birden çok gün, aralık, bitiş tarihi veya tekrar sayısı seç. Varsayılan olarak tek gecikme görünür. **Biriktir** seçimi kaçırılan tekrarları sırayla önüne getirir. **Atla** uygulama açıldığında geçmiş tekrarları ilerletir.
 - Saat seçtikten sonra **Hatırlatıcı** bölümünden bildirim ekle. Android bildirim ve tam saat izinleri kapalıysa bildirimler gösterilemeyebilir veya gecikebilir. Telefonun güç ayarları da zamanlamayı etkileyebilir.
 - Ana ekran widget'ını Android widget menüsünden ekle. Hızlı ekleme için uygulama simgesine basılı tut.
+
+## Haftalık program
+
+Yeni kurulum boştur. Programı oluşturmak için **Yaklaşan → Haftamı düzenle** yolunu izle.
+
+1. **Program tarihleri** ile ilk günü ve isteğe bağlı son günü seç. Aralık, Haftam üzerinden oluşturulan etkin haftalık görevler ve yeni program görevleri için geçerlidir. Başlangıçtan önceki açık tekrarlar atlanır. Son gün dahildir.
+2. Bir gün seçip **+** düğmesine bas. Saat isteğe bağlıdır. **Tekrar** bölümünde haftanın birden fazla gününü seçebilirsin. Görev için ayrıca **Şu tarihe kadar**, **Süresiz** veya **Sayıyla** seçeneğini kullan.
+3. **≡** simgesini sürükle veya dokunarak yukarı ya da aşağı taşı. Elle sıralama açılır. Sıra haftanın her günü için ayrı tutulur. Diğer listelerde de sıra numarası görmek için **Göz at → Ayarlar → Görevleri numaralandır** seçeneğini aç.
+4. **Günü kopyala** seçtiğin günlerin ilk gelişinden itibaren bağımsız, haftalık görevler oluşturur. Aynı ad, proje ve saate sahip mevcut kayıtları atlar.
+5. Bir tekrarı açıp saati değiştir ve **Kaydet** seçeneğine dokun. Tek bir tarihi, bundan sonraki aynı günleri veya tüm tekrarları değiştirebilirsin. Bir günü ayırırsan o günün takvimi bağımsızlaşır. Tekrar kuralı değişirse yalnızca uygun kapsamlar görünür.
+6. Bir göreve basılı tutup diğerlerine dokunarak seçim yap. Dairesel ok ile ortak haftalık tekrar kuralı belirle.
+
+## Ana ekran widget’ı
+
+Android ana ekranında boş alana basılı tutup **Widget’lar → OpenList** seç. Başlığa dokunarak liste, görünüm ve yazı ayarlarını değiştir. Her widget ayrı ayarlanabilir. Sağ üstteki **+** görev ekler. Satır başındaki daire görevi tamamlar, **Geri al** son değişikliği geri getirir. Görev adına dokunarak düzenlemeyi aç. Cihaz kilidi seçeneği açıkken widget içeriği gizlenir. Gece yenileme zamanı Android güç kısıtlamalarına bağlıdır.
 
 ## Veriler
 
@@ -41,7 +56,7 @@ read -rs -p "İmza parolası " OPENLIST_PASS
 export OPENLIST_PASS
 scripts/sign.sh
 unset OPENLIST_PASS
-python3 scripts/pages.py 1.0.1
+python3 scripts/pages.py 1.1.0
 ```
 
 Çıktılar `build/OpenList.apk`, SHA-256 dosyası ve `build/OpenList-Pages.zip` olur. GitHub Actions için imzalama sırları `OPENLIST_KEY_B64` ve `OPENLIST_PASS` adlarıyla tanımlanır. Yeni sürümde `versionCode` ve `versionName` artırılır ve karşılık gelen v etiketi yayımlanır.

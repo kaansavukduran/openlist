@@ -19,7 +19,8 @@ const val MONTH=3
 const val LAST=4
 const val YEAR=5
 const val AFTER=6
-val frequencies=listOf("Tek sefer","Günlük","Haftalık","Aylık","Ayın son haftası","Yıllık","Tamamladıktan sonra")
+const val MONTH_END=7
+val frequencies=listOf("Tek sefer","Günlük","Haftalık","Aylık","Ayın son haftası","Yıllık","Tamamladıktan sonra","Ayın son günü")
 val priorities=listOf("Normal","Düşük","Orta","Yüksek")
 
 data class Part(val title:String, val done:Boolean=false)
@@ -34,7 +35,8 @@ data class Task(
     val reminders:List<Int> = emptyList(), val snooze:Long=0, val project:String="",
     val section:String="", val tags:String="", val priority:Int=0, val star:Boolean=false,
     val files:List<FileRef> = emptyList(), val done:Boolean=false, val trash:Boolean=false,
-    val archived:Boolean=false, val template:Boolean=false, val position:Long=System.currentTimeMillis()
+    val archived:Boolean=false, val template:Boolean=false, val position:Long=System.currentTimeMillis(),
+    val plan:Plan?=null
 ) {
     fun active() = !done && !trash && !archived && !template
     fun labels() = tags.split(',', '#',' ').map { it.trim() }.filter { it.isNotBlank() }.distinct()
@@ -44,6 +46,7 @@ data class Task(
         WEEK -> (if(step==1) "Her hafta" else "$step haftada bir") + " · " + days.sorted().joinToString(", ") { weekdays[it-1].take(3) }
         MONTH -> (if(step==1) "Her ay" else "$step ayda bir") + " · "+(anchor.takeIf { it>0 }?:date?.dayOfMonth?:"")
         LAST -> "Ayın son "+(date?.let { weekdays[it.dayOfWeek.value-1] }?:"")
+        MONTH_END -> "Ayın son günü"
         YEAR -> if(step==1) "Her yıl" else "$step yılda bir"
         AFTER -> "Tamamlandıktan $step gün sonra"
         else -> ""
@@ -61,6 +64,7 @@ data class Task(
                 val first=from.withDayOfMonth(1).plusMonths(if(repeat==YEAR) 12*k else k)
                 first.withDayOfMonth(minOf(first.lengthOfMonth(),anchor.takeIf { it>0 }?:from.dayOfMonth))
             }
+            MONTH_END -> from.plusMonths(k).with(lastDayOfMonth())
             LAST -> from.plusMonths(k).with(lastInMonth(from.dayOfWeek))
             AFTER -> finished.plusDays(k)
             else -> from.plusDays(k)
@@ -77,20 +81,22 @@ data class Task(
             if(count>0) count--
             d=next(d,today)
             if(until!=null && d>until) return end
-        } while(missed!=1 && d<skipBefore && repeat!=AFTER)
-        return copy(date=d,left=count,snooze=0,parts=parts.map { it.copy(done=false) })
+        } while((missed!=1 && d<skipBefore && repeat!=AFTER) || d in rules.omitted)
+        return copy(date=d,left=count,plan=plan?.copy(omitted=rules.omitted.filter { it>d }),snooze=0,parts=parts.map { it.copy(done=false) })
     }
     fun align():Task {
         if(repeat==ONCE || date==null) return copy(repeat=0,days=emptyList(),step=1,until=null,anchor=0,left=0)
         val selected=if(repeat==WEEK) days.ifEmpty { listOf(date.dayOfWeek.value) }.sorted() else emptyList()
         val first=when(repeat) {
             WEEK -> (0..6).map { date.plusDays(it.toLong()) }.first { it.dayOfWeek.value in selected }
+            MONTH_END -> date.with(lastDayOfMonth())
             LAST -> date.with(lastInMonth(date.dayOfWeek))
             else -> date
         }
         return copy(date=first,days=selected,anchor=anchor.takeIf { it>0 }?:date.dayOfMonth)
     }
-    fun occurrences(start:LocalDate,end:LocalDate):Sequence<LocalDate> = sequence {
+    fun occurrences(start:LocalDate,end:LocalDate) = rawDates(start,end).filterNot { it in rules.omitted }
+    fun rawDates(start:LocalDate,end:LocalDate):Sequence<LocalDate> = sequence {
         var current=date?:return@sequence
         var count=left
         while(current<=end && (until==null || current<=until)) {

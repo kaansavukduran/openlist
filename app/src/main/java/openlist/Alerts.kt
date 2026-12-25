@@ -2,10 +2,8 @@ package com.kaansavukduran.openlist
 
 import android.annotation.SuppressLint
 import android.app.*
-import android.appwidget.*
 import android.content.*
 import android.os.Build
-import android.widget.RemoteViews
 import androidx.core.app.NotificationCompat
 import androidx.room.withTransaction
 import androidx.work.*
@@ -61,11 +59,16 @@ class Alerts:BroadcastReceiver() {
                 val nm=c.getSystemService(NotificationManager::class.java)
                 val prefs=c.options.first()
                 when(intent.action) {
+                    "widget" -> {
+                        c.widgetAction(intent.getIntExtra("widget",0),intent.getStringExtra("task").orEmpty(),
+                            intent.getStringExtra("day"),intent.getStringExtra("undo"))
+                        return@launch
+                    }
                     "finish","later" -> {
                         val id=intent.getStringExtra("id")?:return@launch
                         db.withTransaction {
                             val t=dao.get(id)?:return@withTransaction
-                            if(!t.active()) return@withTransaction
+                            if(!t.active() || prefs.lock || intent.getStringExtra("day")!=t.date?.toString()) return@withTransaction
                             val done=intent.action=="finish"
                             val next=if(done) t.advance(LocalDate.now()) else t.copy(snooze=System.currentTimeMillis()+600000)
                             dao.put(listOf(next))
@@ -79,7 +82,7 @@ class Alerts:BroadcastReceiver() {
                         nm.createNotificationChannel(NotificationChannel("tasks","Görevler",NotificationManager.IMPORTANCE_HIGH))
                         if(c.allowed()) for(t in dao.all().filter { it.alarmTimes().any { at->at in since..now } }) {
                             fun action(type:String)=PendingIntent.getBroadcast(c,t.id.hashCode(),Intent(c,Alerts::class.java)
-                                .setAction(type).putExtra("id",t.id),FLAGS)
+                                .setAction(type).putExtra("id",t.id).putExtra("day",t.date?.toString()),FLAGS)
                             val n=NotificationCompat.Builder(c,"tasks").setSmallIcon(R.drawable.check)
                                 .setContentTitle(if(prefs.lock) "OpenList" else t.title)
                                 .setContentText(if(prefs.lock) "Görev hatırlatıcısı" else "Görev saati · "+t.time)
@@ -93,27 +96,6 @@ class Alerts:BroadcastReceiver() {
             } finally { pending.finish() }
         }
     }
-}
-class TodayWidget:AppWidgetProvider() {
-    override fun onUpdate(c:Context,m:AppWidgetManager,ids:IntArray) {
-        val pending=goAsync()
-        CoroutineScope(Dispatchers.IO).launch { try { refreshWidgets(c) } finally { pending.finish() } }
-    }
-}
-suspend fun refreshWidgets(c:Context,tasks:List<Task>?=null) {
-    val m=AppWidgetManager.getInstance(c)
-    val component=ComponentName(c,TodayWidget::class.java)
-    if(m.getAppWidgetIds(component).isEmpty()) return
-    val today=LocalDate.now()
-    val locked=c.options.first().lock
-    val items=(tasks?:AgendaDB.of(c).dao().all()).filter { it.active() && it.date!=null && it.date<=today }.sortedBy { it.time }
-    val views=RemoteViews(c.packageName,R.layout.widget).apply {
-        setTextViewText(R.id.header,if(locked) "OpenList" else "Bugün  ·  "+items.size)
-        setTextViewText(R.id.items,if(locked) "Kilidi aç" else items.take(8).joinToString("\n") { "○  "+it.time+"  "+it.title }.ifEmpty { "Bugün boş" })
-        setOnClickPendingIntent(R.id.widget,c.launch())
-        setOnClickPendingIntent(R.id.quick,c.launch("openlist.ADD"))
-    }
-    m.updateAppWidget(component,views)
 }
 fun backupSchedule(c:Context,enable:Boolean) {
     val wm=WorkManager.getInstance(c)

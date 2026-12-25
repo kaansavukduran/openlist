@@ -22,6 +22,8 @@ private class DateAdapter:JsonSerializer<LocalDate>,JsonDeserializer<LocalDate> 
 }
 val json:Gson=GsonBuilder().registerTypeAdapter(LocalDate::class.java,DateAdapter()).create()
 class Converters {
+    @TypeConverter fun plan(p:Plan?):String?=p?.let { json.toJson(it) }
+    @TypeConverter fun fromPlan(s:String?):Plan?=s?.let { json.fromJson(it,Plan::class.java) }
     @TypeConverter fun date(d:LocalDate?)=d?.toString()
     @TypeConverter fun fromDate(d:String?)=d?.let { LocalDate.parse(it) }
     @TypeConverter fun parts(l:List<Part>):String=json.toJson(l)
@@ -34,12 +36,13 @@ class Converters {
 
 @Entity
 data class Event(@PrimaryKey val key:String=UUID.randomUUID().toString(), val taskId:String,
-    val title:String, val action:String, val day:LocalDate=LocalDate.now(), val stamp:Long=System.currentTimeMillis())
+    val title:String, val action:String, val day:LocalDate=LocalDate.now(), val stamp:Long=System.currentTimeMillis(),val scheduled:LocalDate?=null)
 @Dao
 interface Tasks {
     @Query("SELECT * FROM Task ORDER BY position") fun observe():Flow<List<Task>>
     @Query("SELECT * FROM Event ORDER BY stamp DESC") fun history():Flow<List<Event>>
     @Query("SELECT * FROM Task") suspend fun all():List<Task>
+    @Query("SELECT EXISTS(SELECT 1 FROM Event WHERE `key`=:key)") suspend fun hasEvent(key:String):Boolean
     @Query("SELECT * FROM Event") suspend fun events():List<Event>
     @Query("SELECT * FROM Task WHERE id=:id") suspend fun get(id:String):Task?
     @Upsert suspend fun put(tasks:List<Task>)
@@ -50,14 +53,20 @@ interface Tasks {
     @Query("DELETE FROM Event") suspend fun clearHistory()
 }
 
-@Database(entities=[Task::class, Event::class],version=1)
+@Database(entities=[Task::class, Event::class],version=2)
 @TypeConverters(Converters::class)
 abstract class AgendaDB:RoomDatabase() {
     abstract fun dao():Tasks
     companion object {
+        val upgrade=object:androidx.room.migration.Migration(1,2) {
+            override fun migrate(db:androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE Event ADD COLUMN scheduled TEXT")
+                db.execSQL("ALTER TABLE Task ADD COLUMN plan TEXT")
+            }
+        }
         @Volatile private var db:AgendaDB?=null
         fun of(c:Context):AgendaDB = db?:synchronized(this) {
-            db?:Room.databaseBuilder(c.applicationContext,AgendaDB::class.java,"agenda.db").build().also { db=it }
+            db?:Room.databaseBuilder(c.applicationContext,AgendaDB::class.java,"agenda.db").addMigrations(upgrade).build().also { db=it }
         }
     }
 }
@@ -74,7 +83,8 @@ data class Filter(val name:String="",val query:String="",val priority:Int=-1,val
 data class Prefs(val theme:Int=0, val sunday:Boolean=false, val compact:Boolean=false, val haptic:Boolean=true,
     val smart:Boolean=true,val defaultTime:String="09:00",val daily:Int=5,val weekly:Int=25,
     val projects:List<String> = emptyList(), val filters:List<Filter> = emptyList(),
-    val swipe:Boolean=true,val lock:Boolean=false,val auto:Boolean=false,val sort:Int=0)
+    val swipe:Boolean=true,val lock:Boolean=false,val auto:Boolean=false,val sort:Int=0,
+    val numbers:Boolean=false,val programStart:LocalDate?=null,val programEnd:LocalDate?=null)
 val Context.store by preferencesDataStore("settings")
 private val prefKey=stringPreferencesKey("options")
 val Context.options get()=store.data.map { p-> p[prefKey]?.let { json.fromJson(it,Prefs::class.java) }?:Prefs() }
@@ -105,20 +115,16 @@ class Agenda(app:Application):AndroidViewModel(app) {
         backupSchedule(appContext,p.auto)
         refreshWidgets(appContext)
     }
-    fun change(items:List<Task>,action:String,erase:Boolean=false,feedback:Boolean=true,renameHistory:Boolean=false)=runIO {
+    fun change(items:List<Task>,action:String,erase:Boolean=false,feedback:Boolean=true,scheduled:LocalDate?=null)=runIO {
         val previous=mutableListOf<Task>()
-        val logs=items.map { Event(taskId=it.id,title=it.title,action=action) }
+        val logs=items.map { Event(taskId=it.id,title=it.title,action=action,scheduled=scheduled) }
         db.withTransaction {
             items.mapNotNullTo(previous) { dao.get(it.id) }
             if(erase) items.map { it.id }.chunked(500).forEach { dao.remove(it) } else dao.put(items)
-            if(renameHistory) {
-                val item=items.first()
-                dao.log(dao.events().filter { it.taskId==item.id }.map { it.copy(title=item.title) })
-            }
             dao.log(logs)
         }
         val undo=Undo(previous,items.map { it.id }-previous.map { it.id }.toSet(),logs.map { it.key })
-        if(feedback) messages.emit(action to if(erase||renameHistory) null else undo)
+        if(feedback) messages.emit(action to if(erase) null else undo)
         reschedule(appContext)
     }
     fun put(t:Task,action:String="Kaydedildi")=change(listOf(t),action)
@@ -154,7 +160,7 @@ data class Backup(val version:Int, val tasks:List<Task>, val events:List<Event>,
 suspend fun Context.export(out:OutputStream) {
     out.buffered().use { stream->
         val db=AgendaDB.of(this)
-        val content=db.withTransaction { Backup(1,db.dao().all(),db.dao().events(),options.first().copy(lock=false,auto=false)) }
+        val content=db.withTransaction { Backup(2,db.dao().all(),db.dao().events(),options.first().copy(lock=false,auto=false)) }
         ZipOutputStream(stream).use { z->
             z.putNextEntry(ZipEntry("openlist.json"))
             z.write(json.toJson(content).toByteArray())
@@ -174,7 +180,7 @@ suspend fun Context.restore(input:InputStream) {
         ZipInputStream(input.buffered()).use { z->
             require(z.nextEntry?.name=="openlist.json")
             val b=json.fromJson(z.reader(Charsets.UTF_8),Backup::class.java)
-            require(b.version==1 && b.tasks.distinctBy { it.id }.size==b.tasks.size)
+            require(b.version in 1..2 && b.tasks.distinctBy { it.id }.size==b.tasks.size)
             val expected=b.tasks.flatMap { it.files }.map { it.file }.toSet()
             while(true) {
                 val name=z.nextEntry?.name?:break
@@ -190,8 +196,10 @@ suspend fun Context.restore(input:InputStream) {
             b.events.forEach { require(it.title.isNotBlank() && it.day.year in 1..9999) }
             LocalTime.parse(b.prefs.defaultTime)
             val tasks=b.tasks.map { t->
-                require(t.title.isNotBlank() && t.priority in 0..3 && t.repeat in 0..6 && t.step in 1..999 &&
+                require(t.title.isNotBlank() && t.priority in 0..3 && t.repeat in 0..7 && t.step in 1..999 &&
                     t.days.all { it in 1..7 } && t.anchor in 0..31 && t.missed in 0..2 && t.left>=0)
+                require(t.rules.ranks.keys.all { it in 1..7 } && t.rules.omitted.all { it.year in 1..9999 })
+                require(t.left<=9999)
                 require(t.date==null || t.date.year in 1..9999)
                 require(t.until==null || t.until.year in 1..9999)
                 require(t.repeat==0 || t.date!=null)
@@ -208,6 +216,7 @@ suspend fun Context.restore(input:InputStream) {
                 db.dao().log(b.events)
             }
             created.clear()
+            widgetStore.edit().clear().apply()
             save(b.prefs.copy(lock=current.lock,auto=current.auto))
         }
     } finally { created.values.forEach { attachment(it).delete() } }

@@ -17,10 +17,13 @@ class StoreTest {
     @Test fun backupRoundTrip()=runBlocking {
         val c=RuntimeEnvironment.getApplication()
         val dao=AgendaDB.of(c).dao()
+        dao.clearTasks()
+        dao.clearHistory()
+        c.save(Prefs())
         val file=FileRef(UUID.randomUUID().toString(),"kayıt","text/plain")
         c.attachment(file.file).writeText("Merhaba")
         val item=Task(title="İş",files=listOf(file),date=LocalDate.now(),time="17:30",reminders=listOf(0,10),
-            repeat=WEEK,days=listOf(2,3),parts=listOf(Part("A",true)))
+            repeat=WEEK,days=listOf(2,3),plan=Plan(true,mapOf(2 to 7L),listOf(LocalDate.now().plusDays(7))),parts=listOf(Part("A",true)))
         dao.put(listOf(item))
         assertEquals(item,dao.get(item.id))
         val out=ByteArrayOutputStream()

@@ -64,9 +64,10 @@ fun <T> List<T>.toggle(item:T)=if(item in this) this-item else this+item
     if(open) Column(Modifier.padding(bottom=16.dp),verticalArrangement=Arrangement.spacedBy(6.dp),content=content)
 }
 @OptIn(ExperimentalLayoutApi::class)
-@Composable fun Editor(vm:Agenda,initial:Task,exists:Boolean,p:Prefs,projects:List<String>,close:()->Unit) {
+@Composable fun Editor(vm:Agenda,source:Task,exists:Boolean,p:Prefs,projects:List<String>,onDay:LocalDate?,close:()->Unit) {
     val c=LocalContext.current
     val today=LocalDate.now()
+    val initial=remember(source,onDay) { if(onDay!=null && source.repeat!=ONCE) source.at(onDay) else source }
     var draft by rememberSaveable(stateSaver=taskSaver) { mutableStateOf(initial) }
     var smart by rememberSaveable { mutableStateOf(!exists && p.smart) }
     val detected=remember(draft.title,smart) { if(smart) parse(draft.title) else Task(title=draft.title) }
@@ -77,6 +78,7 @@ fun <T> List<T>.toggle(item:T)=if(item in this) this-item else this+item
         until=detected.until?:draft.until,deadline=detected.deadline?:draft.deadline,anchor=0)
     fun set(update:Task) { draft=update; smart=false }
     var warning by remember { mutableStateOf("") }
+    var countText by rememberSaveable { mutableStateOf(initial.left.toString()) }
     var series by remember { mutableStateOf(false) }
     var discard by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
@@ -97,27 +99,32 @@ fun <T> List<T>.toggle(item:T)=if(item in this) this-item else this+item
     val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed=it }
     val clean=t.copy(title=t.title.trim(),project=t.project.trim(),section=t.section.trim(),snooze=if(t.date==initial.date && t.time==initial.time) t.snooze else 0).align()
     fun save() {
+        if(clean.repeat!=ONCE && clean.left>0 && (countText.toIntOrNull()?:0)<1) { warning="Tekrar sayısını gir.";return }
         if(clean.title.isBlank()) { warning="Göreve bir başlık yaz."; return }
         if(clean.until!=null && clean.date!=null && clean.until<clean.date) { warning="Bitiş ilk tekrardan önce olamaz."; return }
         if(exists && initial.repeat!=ONCE && !initial.done && !initial.template) series=true
         else { vm.put(clean);close() }
     }
     if(series) AlertDialog(onDismissRequest={series=false},title={Heading("Tekrarlanan görevi düzenle")},text={
-        Column {
-            Option("Yalnız bu görev") {
-                val single=clean.copy(id=UUID.randomUUID().toString(),repeat=0).align()
-                val next=initial.copy(missed=1).advance(initial.date?:today).copy(missed=initial.missed)
-                vm.change(listOf(single,next.copy(archived=next.done,done=false)),"Görev ayrıldı")
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+            val day=initial.date!!
+            fun apply(scope:Scope) {
+                vm.change(source.revise(day,clean,scope),"Seri güncellendi")
                 close()
             }
-            Option("Bu ve sonrakiler") { vm.put(clean);close() }
-            Option("Tüm seri") { vm.change(listOf(clean),"Seri güncellendi",renameHistory=true);close() }
-            Muted("Tüm seri seçildiğinde geçmişteki başlıklar da değişir.")
+            val sameRule=initial.repeat==clean.repeat && initial.step==clean.step &&
+                initial.days.sorted()==clean.days.sorted() && initial.until==clean.until && initial.left==clean.left
+            if(sameRule || clean.repeat==ONCE) Option("Yalnız bu tarih",day.label("d MMM")) { apply(Scope.SINGLE) }
+            if(sameRule && clean.date==day && source.canSplitDay())
+                Option("Bu ve sonraki "+weekdayPlural[day.dayOfWeek.value-1]) { apply(Scope.WEEKDAY) }
+            if(source.date!=day) Option("Bu tarihten itibaren") { apply(Scope.FOLLOWING) }
+            Option("Tüm tekrarlar") { apply(Scope.SERIES) }
+            Muted("Tamamlanmış görevlerin geçmişi korunur.")
         }
     },confirmButton={TextButton(onClick={series=false}) { Text("Vazgeç") }})
     if(discard) Confirm("Değişiklikleri sil?","Kaydedilmemiş düzenlemeler kaybolacak.","Sil",{discard=false},close)
     if(deleting) Confirm("Çöpe taşı?",if(initial.repeat==0) initial.title else "Görev ve gelecek tekrarları çöpe taşınacak.","Çöpe taşı",{deleting=false}) {
-        vm.put(initial.copy(trash=true),"Çöpe taşındı");close()
+        vm.put(source.copy(trash=true),"Çöpe taşındı");close()
     }
     Column(Modifier.fillMaxSize().background(C.background).safeDrawingPadding().imePadding()) {
         Row(Modifier.fillMaxWidth().padding(start=4.dp,end=12.dp,top=6.dp,bottom=6.dp),verticalAlignment=Alignment.CenterVertically) {
@@ -147,35 +154,47 @@ fun <T> List<T>.toggle(item:T)=if(item in this) this-item else this+item
                 if(t.time.isNotEmpty()) Chip("Saati kaldır") { set(t.copy(time="",reminders=emptyList())) }
             }
             Spacer(Modifier.height(10.dp))
-            Disclosure("Tekrar",t.summary()) {
+            Disclosure("Tekrar",t.description(),!exists && initial.rules.program) {
                 Choices(frequencies,t.repeat) { n->
                     val d=t.date?:today
                     set(t.copy(repeat=n,date=d,step=1,anchor=0,days=listOf(d.dayOfWeek.value)).align())
                 }
-                if(t.repeat!=0) {
-                    if(t.repeat==WEEK) FlowRow {
-                        weekdays.forEachIndexed { i,name->
-                            Chip(name.take(3),i+1 in t.days) { set(t.copy(days=t.days.toggle(i+1).ifEmpty { listOf(i+1) })) }
+                if(t.repeat!=ONCE) {
+                    if(t.repeat==WEEK) {
+                        Muted("Haftanın günleri")
+                        DayChips(t.days) { if(it.isNotEmpty()) set(t.copy(days=it)) }
+                    }
+                    Line()
+                    Option("Başlangıç",t.date!!.label("d MMM yyyy")) { c.dateDialog(t.date) { set(t.copy(date=it,anchor=0)) } }
+                    Heading("Bitiş tarihi")
+                    val mode=when { t.until!=null->1; t.left>0->2; else->0 }
+                    fun chooseEnd() { c.dateDialog(t.until?:clean.date) { set(t.copy(until=it,left=0)) } }
+                    Choices(listOf("Süresiz","Şu tarihe kadar","Sayıyla"),mode) { n->
+                        when(n) {
+                            1->chooseEnd()
+                            2->{countText=t.left.takeIf { it>0 }?.toString()?:"5";set(t.copy(left=countText.toInt(),until=null))}
+                            else->set(t.copy(until=null,left=0))
                         }
                     }
-                    if(t.repeat!=LAST) {
-                        var interval by rememberSaveable(t.repeat) { mutableStateOf(t.step.toString()) }
-                        Field(interval,"Aralık",number=true) {
-                            interval=it.take(3)
-                            set(t.copy(step=interval.toIntOrNull()?.coerceIn(1,999)?:1))
-                        }
+                    if(t.until!=null) Option("Son gün dahil",t.until.label("d MMM yyyy")) { chooseEnd() }
+                    if(mode==2) Field(countText,"İlk gün dahil tekrar sayısı",number=true) {
+                        countText=it
+                        set(t.copy(left=it.toIntOrNull()?.coerceAtLeast(1)?:1))
                     }
-                    Option("Bitiş tarihi",t.until?.label("d MMM yyyy")?:"Süresiz") {
-                        c.dateDialog(t.until?:t.date) { set(t.copy(until=it,left=0)) }
-                    }
-                    if(t.until!=null) Chip("Bitişi kaldır") { set(t.copy(until=null)) }
-                    Field(if(t.left==0) "" else t.left.toString(),"Tekrar sayısı (isteğe bağlı)",number=true) {
-                        set(t.copy(left=it.toIntOrNull()?:0,until=null))
-                    }
-                    Muted("Kaçırılan tekrarlar")
-                    Choices(listOf("Tek gecikme","Biriktir","Atla"),t.missed) { set(t.copy(missed=it)) }
+                    if(clean.date!=null && t.until!=null && clean.date>t.until) Muted("İlk tekrar bitiş tarihini geçiyor.",color=C.error)
                     val preview=clean.date?.let { start->clean.occurrences(start,start.plusYears(5)).take(3).map { it.label("d MMM yy") }.joinToString("  ·  ") }
                     if(!preview.isNullOrBlank()) Muted("Sırada  $preview",color=C.primary)
+                    Disclosure("Aralık ve kaçırılanlar",if(t.step!=1) t.summary() else "",t.repeat==AFTER) {
+                        if(t.repeat!=LAST) {
+                            var interval by rememberSaveable(t.repeat) { mutableStateOf(t.step.toString()) }
+                            Field(interval,if(t.repeat==AFTER) "Tamamlandıktan kaç gün sonra?" else "Tekrar aralığı",number=true) {
+                                interval=it.take(3)
+                                set(t.copy(step=interval.toIntOrNull()?.coerceIn(1,999)?:1))
+                            }
+                        }
+                        Muted("Kaçırılan tekrarlar")
+                        Choices(listOf("Tek gecikme","Biriktir","Atla"),t.missed) { set(t.copy(missed=it)) }
+                    }
                 }
             }
             Disclosure("Hatırlatıcı",if(t.reminders.isEmpty()) "" else t.reminders.size.toString()+" bildirim") {
@@ -237,8 +256,8 @@ fun <T> List<T>.toggle(item:T)=if(item in this) this-item else this+item
                 Line()
                 Option("Kopyala") { vm.put(t.copy(id=UUID.randomUUID().toString(),done=false,snooze=0),"Kopyalandı"); close() }
                 if(!t.template) Option("Şablon olarak kaydet") { vm.put(t.copy(id=UUID.randomUUID().toString(),template=true,done=false),"Şablon kaydedildi");close() }
-                if(t.repeat!=ONCE && !t.done) Option("Bu tekrarı atla") { vm.put(initial.advance(today),"Atlandı");close() }
-                Option(if(t.archived) "Arşivden çıkar" else "Arşivle") { vm.put(t.copy(archived=!t.archived));close() }
+                if(source.repeat!=ONCE && !source.done) Option("Bu tekrarı atla",initial.date!!.label("d MMM")) { vm.put(source.skip(initial.date),"Atlandı");close() }
+                Option(if(t.archived) "Arşivden çıkar" else "Arşivle") { vm.put(source.copy(archived=!source.archived));close() }
                 TextButton(onClick={deleting=true}) {Text("Çöpe taşı",color=C.error)}
             }
             Spacer(Modifier.height(48.dp))

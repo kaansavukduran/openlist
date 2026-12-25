@@ -122,6 +122,7 @@ import java.io.File
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal=18.dp)) {
         Heading("Görünüm")
         Choices(listOf("Grafit","Açık","AMOLED"),p.theme){vm.settings(p.copy(theme=it))}
+        Toggle("Görevleri numaralandır",p.numbers) {vm.settings(p.copy(numbers=it))}
         Toggle("Sıkı satır aralığı",p.compact) {vm.settings(p.copy(compact=it))}
         Toggle("Hafta pazar günü başlasın",p.sunday) {vm.settings(p.copy(sunday=it))}
         Toggle("Türkçe tarihleri algıla",p.smart) {vm.settings(p.copy(smart=it))}
@@ -160,7 +161,7 @@ import java.io.File
             copies.forEach { file->Option(file.nameWithoutExtension,"Yükle") { restore=Uri.fromFile(file) } }
         }
         Line()
-        Muted("OpenList 1.0.1  ·  Verilerin bu cihazda kalır.",Modifier.padding(vertical=26.dp))
+        Muted("OpenList 1.1.0  ·  Verilerin bu cihazda kalır.",Modifier.padding(vertical=26.dp))
     }
 }
 @Composable fun Insights(history:List<Event>,today:LocalDate,p:Prefs) {
